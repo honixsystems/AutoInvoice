@@ -7,6 +7,7 @@ import { useSettings } from '~/composables/useSettings'
 import LogoUploader from './LogoUploader.vue'
 import { computed } from 'vue'
 import { shadesOf } from '~/utils/theme'
+import { CGV_FONT_SIZE } from '~/types/settings'
 const { companySettings, loadSettings } = useSettings()
 
 const schema = z.object({
@@ -16,6 +17,7 @@ const schema = z.object({
   vatNumber: z.string().min(1, 'Le numéro de TVA est requis'),
   footerNote: z.string().optional(),
   cgv: z.string().optional(),
+  cgvFontSize: z.number().min(CGV_FONT_SIZE.min).max(CGV_FONT_SIZE.max).optional(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Couleur hexadécimale invalide'),
   logoUrl: z.string().optional(),
   iban: z.string().regex(/^[A-Z]{2}[0-9A-Z]+$/, 'Format IBAN invalide'),
@@ -31,6 +33,7 @@ const state = reactive<Partial<Schema>>({
   vatNumber: undefined,
   footerNote: undefined,
   cgv: undefined,
+  cgvFontSize: CGV_FONT_SIZE.default,
   primaryColor: '#000000',
   logoUrl: undefined,
   iban: undefined,
@@ -53,6 +56,9 @@ const emit = defineEmits<{
 }>()
 
 const logoData = computed(() => companySettings.value?.logoData)
+
+const formatPoints = (size: number) => `${size.toLocaleString('fr-FR')} pt`
+const cgvFontSizeLabel = computed(() => formatPoints(state.cgvFontSize ?? CGV_FONT_SIZE.default))
 
 const updateLogoData = (data: Uint8Array) => {
   if (companySettings.value) {
@@ -172,6 +178,45 @@ watch(state, async (newState) => {
             <UTextarea v-model="state.cgv" placeholder="Vos conditions générales de vente" :rows="8"
               class="w-full" />
           </UFormField>
+
+          <UFormField
+            label="Taille du texte des CGV"
+            name="cgvFontSize"
+            description="Les CGV sont imprimées sur une page à part, après la facture. Le texte de la facture est en 9 pt."
+            class="md:col-span-2"
+          >
+            <div class="flex items-center gap-4">
+              <USlider
+                v-model="state.cgvFontSize"
+                :min="CGV_FONT_SIZE.min"
+                :max="CGV_FONT_SIZE.max"
+                :step="CGV_FONT_SIZE.step"
+                class="flex-1"
+              />
+              <span class="w-14 text-right text-sm font-medium tabular-nums text-gray-900">{{ cgvFontSizeLabel }}</span>
+              <UButton
+                v-if="state.cgvFontSize !== CGV_FONT_SIZE.default"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                icon="i-heroicons-arrow-path"
+                :label="`Taille d'origine (${formatPoints(CGV_FONT_SIZE.default)})`"
+                @click="state.cgvFontSize = CGV_FONT_SIZE.default"
+              />
+            </div>
+          </UFormField>
+
+          <div v-if="state.cgv" class="md:col-span-2 space-y-2">
+            <p class="text-xs text-gray-500">Aperçu (taille approximative, le rendu exact dépend de l'imprimante)</p>
+            <div class="max-h-48 overflow-hidden rounded-md border border-gray-200 bg-white p-4">
+              <p
+                class="whitespace-pre-line font-semibold text-gray-600"
+                :style="{ fontSize: `${state.cgvFontSize ?? CGV_FONT_SIZE.default}pt`, lineHeight: 1.3 }"
+              >
+                {{ state.cgv }}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 

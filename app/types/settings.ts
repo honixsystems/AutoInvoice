@@ -10,7 +10,12 @@ export interface CompanySettings {
     iban: string
     bic: string
     cgv?: string
+    /** Taille du texte des CGV imprimées avec les factures, en points */
+    cgvFontSize?: number
 }
+
+/** Bornes du réglage de taille des CGV (en points). 4,5 pt est la taille d'origine des factures. */
+export const CGV_FONT_SIZE = { default: 4.5, min: 4, max: 12, step: 0.5 } as const
 
 export interface AppSettings {
     enableVente: boolean

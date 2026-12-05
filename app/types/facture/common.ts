@@ -2,7 +2,7 @@ import type { Client } from "~/types/client";
 import type { FactureVente } from "./vente";
 import type { FactureTransport } from "./transport";
 import type { TemplateConfig, TemplateBiller, TemplateRecipient } from "~/types/typst/common";
-import type { CompanySettings } from "~/types/settings";
+import { CGV_FONT_SIZE, type CompanySettings } from "~/types/settings";
 import { formatDateForTypst } from "~/utils/date";
 export class FactureBase {
     id: string;
@@ -56,7 +56,8 @@ export class FactureBase {
                 vatRate,
                 cancellation: this.cancelled === 1,
                 footerText: companySettings.footerNote || '',
-                cgv: companySettings.cgv || ''
+                cgv: companySettings.cgv || '',
+                cgvFontSize: companySettings.cgvFontSize ?? CGV_FONT_SIZE.default
             },
             biller: {
                 logo: companySettings.logoData || new Uint8Array(),

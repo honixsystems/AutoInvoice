@@ -1,5 +1,6 @@
 #import "@local/codetastic:0.2.2": qrcode
 #import "@local/datify:0.1.3": custom-date-format
+#import "/common/cgv.typ": cgv-page
 #import sys: inputs
 
 // Tronquer un nombre à 2 décimales
@@ -534,13 +535,12 @@
     v(1em)
   }
 
-  if config.cgv != none and config.cgv != "" {
-    pagebreak()
-    v(1em)
-    text(size: 1em, fill: textSecondary)[*#t.cgv*]
-    v(1em)
-    text(size: 0.5em, fill: textSecondary)[*#config.cgv*]
-  }
+  cgv-page(
+    config.at("cgv", default: none),
+    title: t.cgv,
+    size: config.at("cgvFontSize", default: none),
+    fill: textSecondary,
+  )
   doc
 }
 

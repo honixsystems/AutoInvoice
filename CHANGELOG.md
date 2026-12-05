@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+- Réglage de la taille du texte des conditions générales de vente imprimées avec les factures (Paramètres > Entreprise)
+- Page des CGV mutualisée entre les modèles de facture vente et transport
+- Nouveau README en anglais
+
 ## [1.6.0] - 2026-11-19
 - AutoInvoice devient open source (licence MIT)
 - Suppression du système de licence : plus aucune activation ni connexion à un serveur de licence

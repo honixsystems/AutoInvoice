@@ -9,6 +9,8 @@ export interface TemplateConfig {
     cancellation: boolean;
     footerText: string;
     cgv: string;
+    /** Taille du texte des CGV, en points */
+    cgvFontSize: number;
 }
 
 export interface TemplateBiller {
