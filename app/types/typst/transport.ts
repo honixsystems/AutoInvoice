@@ -1,4 +1,4 @@
-import type { TemplateBiller, TemplateConfig, TemplateRecipient } from "./common";
+import type { TemplateBase } from "./common";
 
 export interface TemplateTransportDetails {
     from: string;
@@ -6,12 +6,8 @@ export interface TemplateTransportDetails {
     distance: number;
 }
 
-export interface TemplateTransport {
-    config: TemplateConfig;
-    biller: TemplateBiller;
-    recipient: TemplateRecipient;
+export interface TemplateTransport extends TemplateBase {
     transport: TemplateTransportDetails;
     pricePerKm: number;
     pickupPrice: number;
-    notes: string;
 }

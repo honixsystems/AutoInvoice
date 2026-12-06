@@ -202,6 +202,66 @@ pub fn get_migrations() -> Vec<Migration> {
                 ALTER TABLE garage_services ADD COLUMN vat TEXT DEFAULT '{\"vatRate\":20,\"vatNumber\":\"\",\"displayVAT\":true}';
             ",
             kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 13,
+            description: "add_garage_invoices_and_client_language",
+            sql: "
+                -- La contrainte CHECK sur factures.type n'acceptait que 'vente' et 'transport' :
+                -- SQLite ne permet pas de la modifier, il faut reconstruire la table.
+                -- factures_vente et factures_transport sont liées à factures avec ON DELETE CASCADE :
+                -- supprimer factures effacerait leurs lignes. On les sauvegarde donc avant,
+                -- puis on les restaure (fonctionne que les clés étrangères soient actives ou non).
+                CREATE TABLE factures_backup AS SELECT * FROM factures;
+                CREATE TABLE factures_vente_backup AS SELECT * FROM factures_vente;
+                CREATE TABLE factures_transport_backup AS SELECT * FROM factures_transport;
+
+                DROP TABLE factures;
+                CREATE TABLE factures (
+                    id TEXT PRIMARY KEY,
+                    type TEXT NOT NULL,
+                    client_id TEXT REFERENCES clients(id) ON DELETE CASCADE,
+                    date_creation TEXT NOT NULL,
+                    date_modification TEXT NOT NULL,
+                    additional_notes TEXT,
+                    id_comptable TEXT,
+                    cancelled BOOLEAN DEFAULT FALSE
+                );
+                INSERT INTO factures (id, type, client_id, date_creation, date_modification, additional_notes, id_comptable, cancelled)
+                    SELECT id, type, client_id, date_creation, date_modification, additional_notes, id_comptable, cancelled
+                    FROM factures_backup;
+
+                DELETE FROM factures_vente;
+                INSERT INTO factures_vente SELECT * FROM factures_vente_backup;
+                DELETE FROM factures_transport;
+                INSERT INTO factures_transport SELECT * FROM factures_transport_backup;
+
+                DROP TABLE factures_backup;
+                DROP TABLE factures_vente_backup;
+                DROP TABLE factures_transport_backup;
+
+                CREATE INDEX IF NOT EXISTS idx_factures_type ON factures(type);
+                CREATE INDEX IF NOT EXISTS idx_factures_date_creation ON factures(date_creation);
+                CREATE INDEX IF NOT EXISTS idx_factures_id_comptable ON factures(id_comptable);
+                CREATE INDEX IF NOT EXISTS idx_factures_client_id ON factures(client_id);
+
+                -- Factures garage : véhicule + lignes de prestations (JSON)
+                CREATE TABLE IF NOT EXISTS factures_garage (
+                    facture_id TEXT PRIMARY KEY,
+                    vehicle_brand TEXT,
+                    vehicle_model TEXT,
+                    vehicle_plate TEXT,
+                    vehicle_chassis TEXT,
+                    vehicle_mileage INTEGER,
+                    items TEXT NOT NULL DEFAULT '[]',
+                    FOREIGN KEY (facture_id) REFERENCES factures(id) ON DELETE CASCADE
+                );
+
+                -- Langue des factures et pays de chaque client
+                ALTER TABLE clients ADD COLUMN language TEXT DEFAULT 'fr';
+                ALTER TABLE clients ADD COLUMN country TEXT;
+            ",
+            kind: MigrationKind::Up,
         }
     ]
 }

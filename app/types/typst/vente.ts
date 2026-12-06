@@ -1,4 +1,4 @@
-import type { TemplateBiller, TemplateRecipient, TemplateConfig } from "./common";
+import type { TemplateBase } from "./common";
 
 export interface TemplateVehicle {
     brandModel: string;
@@ -10,12 +10,6 @@ export interface TemplateVehicle {
     deliveredWith: string[];
 }
 
-export interface TemplateVente {
-    config: TemplateConfig;
-    biller: TemplateBiller;
-    recipient: TemplateRecipient;
+export interface TemplateVente extends TemplateBase {
     vehicle: TemplateVehicle;
-    total: number;
-    deposit: number;
-    notes: string;
 }

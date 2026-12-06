@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import type { Facture } from '~/types/facture/common'
-import type { FactureVente } from '~/types/facture/vente'
-import type { FactureTransport } from '~/types/facture/transport'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
-import { save } from '@tauri-apps/plugin-dialog'
-import { generateFacturePath } from '~/utils/path'
-import { useTypst } from '~/composables/useTypst'
-import { useSettings } from '~/composables/useSettings'
 
 interface RouteParams {
     id: string
@@ -18,9 +12,10 @@ const router = useRouter()
 const factures = useFactures()
 const facture = ref<Facture | null>(null)
 
-const { generateAndSavePdf } = useTypst()
-const { companySettings, appSettings } = useSettings()
+const { exportPdf } = useInvoiceExport()
 const toast = useToast()
+
+const TITLES = { vente: 'Facture de vente', transport: 'Facture de transport', garage: 'Facture garage' } as const
 
 onMounted(async () => {
     const factureData = await factures.getFacture(route.params.id)
@@ -39,7 +34,7 @@ const handleSave = async () => {
 
 const handleBack = () => {
     const previousRoute = router.options.history.state.back
-    if (typeof previousRoute === 'string' && (previousRoute.includes('/vente') || previousRoute.includes('/transport'))) {
+    if (typeof previousRoute === 'string' && ['/vente', '/transport', '/garage'].some(path => previousRoute.includes(path))) {
         router.push('/')
     } else {
         router.back()
@@ -47,42 +42,26 @@ const handleBack = () => {
 }
 
 const handleEdit = () => {
-    navigateTo(`/${facture.value?.type === 'vente' ? 'vente' : 'transport'}/${facture.value?.id}`)
+    if (facture.value) navigateTo(`/${facture.value.type}/${facture.value.id}`)
 }
 
 const handleGeneratePdf = async () => {
+    if (!facture.value) return
     try {
-        if (!facture.value || !companySettings.value) {
-            throw new Error('Facture ou paramètres de l\'entreprise non trouvés')
-        }
-
-        if (facture.value.type === 'vente') {
-            const venteFacture = facture.value as FactureVente
-            const vatSettings = appSettings.value?.venteSettings?.vat
-            const typstData = venteFacture.toTypst(companySettings.value, vatSettings)
-            await generateAndSavePdf(facture.value.type, typstData)
-        } else {
-            const transportFacture = facture.value as FactureTransport
-            const vatSettings = appSettings.value?.transportSettings?.vat
-            const typstData = transportFacture.toTypst(companySettings.value, vatSettings)
-            await generateAndSavePdf(facture.value.type, typstData)
+        const result = await exportPdf(facture.value)
+        if (!result) return
+        if (result.xmlPath) {
+            toast.add({ title: 'Facture électronique enregistrée', description: `Le fichier Peppol a été enregistré à côté du PDF : ${result.xmlPath}`, color: 'success' })
+        } else if (result.eInvoiceSkipped) {
+            toast.add({ title: 'PDF enregistré sans facture électronique', description: `Facture électronique non générée : ${result.eInvoiceSkipped}.`, color: 'warning' })
         }
     } catch (error) {
         console.error('Erreur lors de la génération du PDF:', error)
         toast.add({
             title: 'Erreur lors de la génération du PDF',
-            description: 'Impossible de générer le PDF, merci de contacter le support',
+            description: String(error),
             color: 'error'
         })
-    }
-}
-
-const getFactureMontant = (facture: Facture) => {
-    if (facture.type === 'vente') {
-        return (facture as FactureVente).vehicle_price
-    } else {
-        const transport = facture as FactureTransport
-        return (transport.distance * transport.price_per_km) + transport.pickup_price
     }
 }
 
@@ -117,8 +96,7 @@ const handleCancelOrRestore = async () => {
         <div class="flex justify-between items-center mb-8">
             <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
-                    <h1 class="text-3xl font-bold text-gray-900">Facture de {{ facture?.type === 'vente' ? 'vente' :
-                        'transport' }}</h1>
+                    <h1 class="text-3xl font-bold text-gray-900">{{ facture ? TITLES[facture.type] : 'Facture' }}</h1>
                     <UBadge v-if="facture?.cancelled" color="error" variant="soft">Annulée</UBadge>
                 </div>
                 <p class="text-gray-500 text-sm">
@@ -179,6 +157,7 @@ const handleCancelOrRestore = async () => {
                 </div>
                 <FactureVenteDetails v-if="facture?.type === 'vente'" :facture-id="facture.id" />
                 <FactureTransportDetails v-if="facture?.type === 'transport'" :facture-id="facture.id" />
+                <FactureGarageDetails v-if="facture?.type === 'garage'" :facture="facture" />
             </div>
         </div>
         <UModal v-model:open="showDeleteModal">

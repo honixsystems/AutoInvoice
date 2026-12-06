@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed } from 'vue'
 import type { TabsItem } from '@nuxt/ui'
 import { useSettings } from '~/composables/useSettings'
 import GarageSettings from '~/components/GarageSettings.vue'
@@ -11,56 +11,15 @@ const router = useRouter()
 let savingTimeout: NodeJS.Timeout | null = null
 const { appSettings } = useSettings()
 
-const items = ref<TabsItem[]>([
-  {
-    label: 'Mon entreprise',
-    slot: 'company'
-  },
-  {
-    label: 'Application',
-    slot: 'app'
-  },
-  ...(appSettings.value?.enableVente ? [{
-    label: 'Paramètres de vente',
-    slot: 'vente'
-  }] : []),
-  ...(appSettings.value?.enableTransport ? [{
-    label: 'Paramètres de transport',
-    slot: 'transport'
-  }] : []),
-  ...(appSettings.value?.enableGarage ? [{
-    label: 'Mon garage',
-    slot: 'garage'
-  }] : [])
+const items = computed<TabsItem[]>(() => [
+  { label: 'Mon entreprise', slot: 'company' },
+  { label: 'Application', slot: 'app' },
+  { label: 'Factures', slot: 'invoicing' },
+  ...(appSettings.value?.enableVente ? [{ label: 'Paramètres de vente', slot: 'vente' }] : []),
+  ...(appSettings.value?.enableTransport ? [{ label: 'Paramètres de transport', slot: 'transport' }] : []),
+  ...(appSettings.value?.enableGarage ? [{ label: 'Mon garage', slot: 'garage' }] : []),
+  { label: 'Sauvegardes', slot: 'backup' }
 ])
-
-// Mettre à jour les items quand appSettings change
-watch(appSettings, (newSettings) => {
-  if (newSettings) {
-    items.value = [
-      {
-        label: 'Mon entreprise',
-        slot: 'company'
-      },
-      {
-        label: 'Application',
-        slot: 'app'
-      },
-      ...(newSettings.enableVente ? [{
-        label: 'Paramètres de vente',
-        slot: 'vente'
-      }] : []),
-      ...(newSettings.enableTransport ? [{
-        label: 'Paramètres de transport',
-        slot: 'transport'
-      }] : []),
-      ...(newSettings.enableGarage ? [{
-        label: 'Mon garage',
-        slot: 'garage'
-      }] : [])
-    ]
-  }
-}, { deep: true })
 
 // Fonction pour gérer l'état de l'enregistrement avec un délai minimum
 const handleSavingState = (saving: boolean) => {
@@ -114,6 +73,18 @@ const handleSavingState = (saving: boolean) => {
           <div class="flex-1">
             <h2 class="text-2xl font-bold mb-6">{{ item.label }}</h2>
             <AppSettings @saving="handleSavingState" />
+          </div>
+        </template>
+        <template #invoicing="{ item }">
+          <div class="flex-1">
+            <h2 class="text-2xl font-bold mb-6">{{ item.label }}</h2>
+            <InvoicingSettings @saving="handleSavingState" />
+          </div>
+        </template>
+        <template #backup="{ item }">
+          <div class="flex-1">
+            <h2 class="text-2xl font-bold mb-6">{{ item.label }}</h2>
+            <BackupSettings @saving="handleSavingState" />
           </div>
         </template>
         <template v-if="appSettings?.enableVente" #vente="{ item }">

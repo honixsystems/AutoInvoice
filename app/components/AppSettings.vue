@@ -45,7 +45,7 @@ const features: Feature[] = [
     description: 'Permet de créer et gérer des factures pour votre garage',
     icon: 'i-heroicons-wrench-screwdriver',
     color: 'primary',
-    disabled: true
+    disabled: false
   }
 ]
 

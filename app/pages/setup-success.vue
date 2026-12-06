@@ -34,6 +34,10 @@
               <UIcon name="i-heroicons-check-circle" class="w-6 h-6 text-success-500" />
               Facturation de transport
             </li>
+            <li v-if="appSettings?.enableGarage" class="flex items-center gap-3">
+              <UIcon name="i-heroicons-check-circle" class="w-6 h-6 text-success-500" />
+              Facturation de garage
+            </li>
           </ul>
         </div>
       </div>

@@ -1,7 +1,7 @@
 {
 	"name": "autoinvoice",
 	"type": "module",
-	"version": "1.6.0",
+	"version": "1.7.0",
 	"private": true,
 	"packageManager": "pnpm@10.6.2",
 	"description": "Invoice management system",
@@ -16,6 +16,7 @@
 		"preinstall": "npx only-allow pnpm",
 		"postinstall": "nuxt prepare",
 		"lint": "eslint . --fix",
+		"test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\"",
 		"bump": "bumpp",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",

@@ -8,9 +8,10 @@ import type { AppSettings } from '~/types/settings'
 import type { Facture } from '~/types/facture/common'
 import type { FactureVente } from '~/types/facture/vente'
 import type { FactureTransport } from '~/types/facture/transport'
-import type { FactureVenteFilters, FactureTransportFilters } from '~/types/facture/filters'
+import type { FactureGarage } from '~/types/facture/garage'
+import type { FactureVenteFilters, FactureTransportFilters, FactureGarageFilters } from '~/types/facture/filters'
 
-const { loadFacturesVente, loadFacturesTransport, deleteFacture } = useFactures()
+const { loadFacturesVente, loadFacturesTransport, loadFacturesGarage, deleteFacture } = useFactures()
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 const toast = useToast()
@@ -19,6 +20,10 @@ const facturesVente = ref<FactureVente[]>([])
 const facturesTransport = ref<FactureTransport[]>([])
 const totalFacturesVente = ref(0)
 const totalFacturesTransport = ref(0)
+const facturesGarage = ref<FactureGarage[]>([])
+const totalFacturesGarage = ref(0)
+const currentPageGarage = ref(1)
+const filtersGarage = ref<FactureGarageFilters>({})
 const currentPageVente = ref(1)
 const currentPageTransport = ref(1)
 const itemsPerPage = ref(10)
@@ -27,7 +32,8 @@ const filtersTransport = ref<FactureTransportFilters>({})
 
 const appSettings = ref<AppSettings>({
   enableVente: true,
-  enableTransport: true
+  enableTransport: true,
+  enableGarage: false
 })
 
 const loadData = async () => {
@@ -50,6 +56,15 @@ const loadData = async () => {
       )
       facturesTransport.value = loadedFacturesTransport
       totalFacturesTransport.value = totalTransport
+    }
+    if (appSettings.value.enableGarage) {
+      const { factures: loadedFacturesGarage, total: totalGarage } = await loadFacturesGarage(
+        currentPageGarage.value,
+        itemsPerPage.value,
+        filtersGarage.value
+      )
+      facturesGarage.value = loadedFacturesGarage
+      totalFacturesGarage.value = totalGarage
     }
   } catch (e) {
     error.value = 'Erreur lors du chargement des données'
@@ -119,19 +134,33 @@ const handleFilterChangeTransport = (filters: FactureTransportFilters) => {
   currentPageTransport.value = 1
   loadData()
 }
+
+const handlePageChangeGarage = async (page: number) => {
+  currentPageGarage.value = page
+  await loadData()
+}
+
+const handleFilterChangeGarage = (filters: FactureGarageFilters) => {
+  filtersGarage.value = filters
+  currentPageGarage.value = 1
+  loadData()
+}
 </script>
 
 <template>
   <div class="container mx-auto px-4 py-8">
     <div class="flex justify-between items-center mb-8">
       <h1 class="text-3xl font-bold text-gray-900">Historique des factures</h1>
-      <UButton
-        color="primary"
-        @click="router.back()"
-        icon="i-heroicons-arrow-left"
-      >
-        Retour
-      </UButton>
+      <div class="flex items-center gap-3">
+        <AccountingExport />
+        <UButton
+          color="primary"
+          @click="router.back()"
+          icon="i-heroicons-arrow-left"
+        >
+          Retour
+        </UButton>
+      </div>
     </div>
 
     <div class="space-y-8">
@@ -175,7 +204,26 @@ const handleFilterChangeTransport = (filters: FactureTransportFilters) => {
         />
       </UCard>
 
-      <div v-if="!appSettings.enableVente && !appSettings.enableTransport" class="text-center py-8">
+      <UCard v-if="appSettings.enableGarage">
+        <template #header>
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-semibold">Factures garage</h2>
+          </div>
+        </template>
+
+        <GaragesTable
+          :factures="facturesGarage"
+          :is-loading="isLoading"
+          :total="totalFacturesGarage"
+          :items-per-page="itemsPerPage"
+          @show="showFacture"
+          @delete="handleDeleteFacture"
+          @page-change="handlePageChangeGarage"
+          @filter-change="handleFilterChangeGarage"
+        />
+      </UCard>
+
+      <div v-if="!appSettings.enableVente && !appSettings.enableTransport && !appSettings.enableGarage" class="text-center py-8">
         <p class="text-gray-500">Aucune fonctionnalité n'est activée. Veuillez activer au moins une fonctionnalité dans les paramètres.</p>
       </div>
     </div>

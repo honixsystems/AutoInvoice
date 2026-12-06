@@ -1,7 +1,7 @@
 import { FactureBase, type FactureBaseDB } from "~/types/facture/common";
-import type { TemplateConfig, TemplateBiller, TemplateRecipient } from "~/types/typst/common";
-import type { TemplateVehicle, TemplateVente } from "~/types/typst/vente";
-import type { CompanySettings } from "~/types/settings";
+import type { TemplateVente } from "~/types/typst/vente";
+import type { CompanySettings, InvoiceStyle } from "~/types/settings";
+import type { TotalsLine } from "~/utils/invoice-totals";
 
 export class FactureVente extends FactureBase {
     override type: 'vente';
@@ -48,10 +48,17 @@ export class FactureVente extends FactureBase {
         };
     }
 
-    override toTypst(companySettings: CompanySettings, vatSettings?: { displayVAT: boolean; vatRate: number }): TemplateVente {
-        const base = super.toTypst(companySettings, vatSettings);
+    override totalsLines(defaultVatRate: number): TotalsLine[] {
+        return [{ amount: this.vehicle_price || 0, vatRate: defaultVatRate }];
+    }
+
+    override depositAmount(): number | null {
+        return this.deposit || null;
+    }
+
+    override toTypst(companySettings: CompanySettings, options: { style: InvoiceStyle }): Omit<TemplateVente, 'totals'> {
         return {
-            ...base,
+            ...super.toTypst(companySettings, options),
             vehicle: {
                 brandModel: `${this.vehicle_brand} ${this.vehicle_model}`,
                 vin: this.vehicle_chassis,
@@ -60,10 +67,7 @@ export class FactureVente extends FactureBase {
                 type: this.vehicle_type,
                 firstRegistration: this.vehicle_first_registration || '',
                 deliveredWith: this.delivered_with
-            },
-            total: this.vehicle_price,
-            deposit: this.deposit || 0,
-            notes: this.additional_notes || ''
+            }
         };
     }
 }

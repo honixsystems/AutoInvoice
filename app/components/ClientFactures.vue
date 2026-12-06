@@ -75,7 +75,7 @@ const columns: TableColumn<Facture>[] = [
     },
     cell: ({ row }) => {
       const type = row.getValue('type') as string
-      return type === 'vente' ? 'Vente' : 'Transport'
+      return ({ vente: 'Vente', transport: 'Transport', garage: 'Garage' } as Record<string, string>)[type] ?? type
     }
   },
   {
@@ -118,6 +118,8 @@ const columns: TableColumn<Facture>[] = [
       const facture = row.original
       if (facture.type === 'vente') {
         return `${facture.vehicle_brand || ''} ${facture.vehicle_model || ''}`
+      } else if (facture.type === 'garage') {
+        return [facture.vehicle_plate, facture.vehicle_brand, facture.vehicle_model].filter(Boolean).join(' ') || '-'
       } else {
         return '-'
       }
@@ -170,12 +172,7 @@ const columns: TableColumn<Facture>[] = [
     },
     cell: ({ row }) => {
       const facture = row.original
-      if (facture.type === 'vente') {
-        return h('div', { class: 'text-right font-medium' }, formatPrice(facture.vehicle_price))
-      } else {
-        const total = (facture.distance * facture.price_per_km) + facture.pickup_price
-        return h('div', { class: 'text-right font-medium' }, formatPrice(total))
-      }
+      return h('div', { class: 'text-right font-medium' }, formatPrice(facture.enteredAmount()))
     }
   },
   {

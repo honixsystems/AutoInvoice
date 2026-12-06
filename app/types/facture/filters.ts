@@ -16,3 +16,9 @@ export interface FactureTransportFilters {
   departure_location?: string;
   arrival_location?: string;
 } 
+export interface FactureGarageFilters {
+  client_id?: string;
+  client?: string;
+  /** Immatriculation, marque ou modèle */
+  vehicle?: string;
+}

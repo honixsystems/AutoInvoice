@@ -1,6 +1,7 @@
 import { FactureBase, type FactureBaseDB } from "~/types/facture/common";
-import type { CompanySettings } from "../settings";
+import type { CompanySettings, InvoiceStyle } from "../settings";
 import type { TemplateTransport } from "../typst/transport";
+import { roundAmount, type TotalsLine } from "~/utils/invoice-totals";
 
 export class FactureTransport extends FactureBase {
     override type: 'transport';
@@ -35,18 +36,23 @@ export class FactureTransport extends FactureBase {
         };
     }
 
-    override toTypst(companySettings: CompanySettings, vatSettings?: { displayVAT: boolean; vatRate: number }): TemplateTransport {
-        const base = super.toTypst(companySettings, vatSettings);
+    override totalsLines(defaultVatRate: number): TotalsLine[] {
+        return [
+            { amount: roundAmount((this.distance || 0) * (this.price_per_km || 0)), vatRate: defaultVatRate },
+            { amount: this.pickup_price || 0, vatRate: defaultVatRate }
+        ];
+    }
+
+    override toTypst(companySettings: CompanySettings, options: { style: InvoiceStyle }): Omit<TemplateTransport, 'totals'> {
         return {
-            ...base,
+            ...super.toTypst(companySettings, options),
             transport: {
                 from: this.departure_location || '',
                 to: this.arrival_location || '',
                 distance: this.distance || 0
             },
             pricePerKm: this.price_per_km || 0,
-            pickupPrice: this.pickup_price || 0,
-            notes: this.additional_notes || ''
+            pickupPrice: this.pickup_price || 0
         };
     }
 }

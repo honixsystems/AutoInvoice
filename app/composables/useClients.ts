@@ -46,8 +46,8 @@ export function useClients() {
 
       await db.value!.execute(
         `INSERT INTO clients (
-          id, name, phone, email, address, vat, date_creation, date_modification
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, name, phone, email, address, vat, language, country, date_creation, date_modification
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           client.name,
@@ -55,6 +55,8 @@ export function useClients() {
           client.email,
           client.address,
           client.vat,
+          client.language || 'fr',
+          client.country || null,
           now,
           now
         ]
@@ -78,7 +80,7 @@ export function useClients() {
 
       await db.value!.execute(
         `UPDATE clients SET
-          name = ?, phone = ?, email = ?, address = ?, vat = ?, date_modification = ?
+          name = ?, phone = ?, email = ?, address = ?, vat = ?, language = ?, country = ?, date_modification = ?
         WHERE id = ?`,
         [
           client.name,
@@ -86,6 +88,8 @@ export function useClients() {
           client.email,
           client.address,
           client.vat,
+          client.language || 'fr',
+          client.country || null,
           now,
           id
         ]

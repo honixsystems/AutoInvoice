@@ -273,6 +273,13 @@ const features: { name: 'enableVente' | 'enableTransport' | 'enableGarage'; labe
     description: 'Permet de créer et gérer des factures pour le transport de véhicules',
     icon: 'i-heroicons-truck',
     color: 'primary'
+  },
+  {
+    name: 'enableGarage',
+    label: 'Facturation de garage',
+    description: 'Permet de créer des factures d\'entretien et de réparation à partir de votre catalogue de prestations',
+    icon: 'i-heroicons-wrench-screwdriver',
+    color: 'primary'
   }
 ]
 

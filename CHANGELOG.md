@@ -1,8 +1,19 @@
 # Changelog
 
-## [Unreleased]
-- Réglage de la taille du texte des conditions générales de vente imprimées avec les factures (Paramètres > Entreprise)
-- Page des CGV mutualisée entre les modèles de facture vente et transport
+## [1.7.0] - 2026-12-06
+- Facturation garage : lignes de prestations depuis le catalogue (forfait ou main d'œuvre à l'heure) ou libres, un taux de TVA par ligne
+- Trois styles de factures au choix (Classique, Moderne, Épuré), le style actuel restant celui par défaut
+- TVA : réglage « prix saisis HT ou TTC » par type de facture, et correction du calcul (la TVA affichée ne correspondait pas au total à payer)
+- Langue des factures par client (français, anglais, allemand)
+- Numérotation configurable : format actuel, par année ou continue, avec préfixe et premier numéro
+- Factures électroniques sans connexion : Peppol UBL (Belgique) et Factur-X (France, Allemagne), conformes aux règles officielles
+- Export comptable : archive ZIP des factures d'une période avec un récapitulatif Excel
+- Sauvegardes automatiques quotidiennes, copie de la base avant chaque mise à jour, sauvegarde et restauration en un clic
+- Réglage de la taille du texte des conditions générales de vente
+- Montants affichés au format monétaire (fini les « 166.39999999999998 € ») et lignes vides masquées dans les encadrés
+- QR code de paiement corrigé : le numéro de facture apparaît bien comme communication du virement
+- Palette de commandes accessible sous Windows avec Ctrl+K
+- La fiche d'un client n'affiche plus les factures de vente des autres clients
 - Nouveau README en anglais
 
 ## [1.6.0] - 2026-11-19

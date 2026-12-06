@@ -1,12 +1,17 @@
 import type { Client } from "~/types/client";
 import type { FactureVente } from "./vente";
 import type { FactureTransport } from "./transport";
+import type { FactureGarage } from "./garage";
 import type { TemplateConfig, TemplateBiller, TemplateRecipient } from "~/types/typst/common";
-import { CGV_FONT_SIZE, type CompanySettings } from "~/types/settings";
+import { CGV_FONT_SIZE, type CompanySettings, type InvoiceStyle } from "~/types/settings";
+import type { TotalsLine } from "~/utils/invoice-totals";
 import { formatDateForTypst } from "~/utils/date";
+
+export type FactureType = 'vente' | 'transport' | 'garage';
+
 export class FactureBase {
     id: string;
-    type: 'vente' | 'transport';
+    type: FactureType;
     client?: Client;
     client_id?: string;
     date_creation: string;
@@ -40,24 +45,35 @@ export class FactureBase {
         };
     }
 
-    toTypst(companySettings: CompanySettings, vatSettings?: { displayVAT: boolean; vatRate: number }): { config: TemplateConfig; biller: TemplateBiller; recipient: TemplateRecipient } {
-        // Utiliser les paramètres TVA spécifiques si fournis, sinon utiliser des valeurs par défaut
-        const displayVat = vatSettings?.displayVAT ?? true
-        const vatRate = vatSettings?.vatRate ?? 20
-        
+    /** Lignes de la facture pour le calcul des totaux (montants tels que saisis). */
+    totalsLines(_defaultVatRate: number): TotalsLine[] {
+        return [];
+    }
+
+    /** Acompte déjà versé, déduit du reste à payer. */
+    depositAmount(): number | null {
+        return null;
+    }
+
+    /** Montant saisi, avant calcul de la TVA (affiché dans les listes). */
+    enteredAmount(): number {
+        return this.totalsLines(0).reduce((sum, line) => sum + line.amount, 0);
+    }
+
+    /** Données communes envoyées aux modèles Typst (les totaux sont ajoutés par buildInvoiceDocument). */
+    toTypst(companySettings: CompanySettings, options: { style: InvoiceStyle }): { config: TemplateConfig; biller: TemplateBiller; recipient: TemplateRecipient; notes: string } {
         return {
             config: {
-                language: 'fr',
+                language: this.client?.language || 'fr',
                 currency: '€',
                 primaryColor: companySettings.primaryColor,
                 date: formatDateForTypst(new Date(this.date_creation)),
                 invoiceId: this.id_comptable,
-                displayVat,
-                vatRate,
                 cancellation: this.cancelled === 1,
                 footerText: companySettings.footerNote || '',
                 cgv: companySettings.cgv || '',
-                cgvFontSize: companySettings.cgvFontSize ?? CGV_FONT_SIZE.default
+                cgvFontSize: companySettings.cgvFontSize ?? CGV_FONT_SIZE.default,
+                style: options.style
             },
             biller: {
                 logo: companySettings.logoData || new Uint8Array(),
@@ -74,14 +90,15 @@ export class FactureBase {
                 email: this.client?.email || '',
                 address: this.client?.address || '',
                 vat: this.client?.vat || ''
-            }
+            },
+            notes: this.additional_notes || ''
         };
     }
 }
 
 export interface FactureBaseDB {
     id: string;
-    type: 'vente' | 'transport';
+    type: FactureType;
     client_id?: string;
     date_creation: string;
     date_modification: string;
@@ -90,4 +107,4 @@ export interface FactureBaseDB {
     cancelled: number;
 }
 
-export type Facture = FactureVente | FactureTransport; 
+export type Facture = FactureVente | FactureTransport | FactureGarage;

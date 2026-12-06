@@ -1,27 +1,23 @@
 <script setup lang="ts">
 import { useFactures } from '~/composables/useFactures'
 
-const { getMonthlyStats } = useFactures()
-const stats = ref<{
-  currentMonth: {
-    ventes: number;
-    transport: number;
-  };
-  previousMonth: {
-    ventes: number;
-    transport: number;
-  };
-}>({
-  currentMonth: { ventes: 0, transport: 0 },
-  previousMonth: { ventes: 0, transport: 0 }
-})
+type Counts = { ventes: number; transport: number; garage: number }
 
+const { getMonthlyStats } = useFactures()
+const { appSettings } = useSettings()
+const stats = ref<{ currentMonth: Counts; previousMonth: Counts }>({
+  currentMonth: { ventes: 0, transport: 0, garage: 0 },
+  previousMonth: { ventes: 0, transport: 0, garage: 0 }
+})
 const isLoading = ref(true)
 
-const getDifference = (current: number, previous: number) => {
-  if (previous === 0) return current
-  return current - previous
-}
+const categories = computed(() => [
+  { key: 'ventes' as const, label: 'Ventes', enabled: appSettings.value?.enableVente ?? true },
+  { key: 'transport' as const, label: 'Transports', enabled: appSettings.value?.enableTransport ?? true },
+  { key: 'garage' as const, label: 'Garage', enabled: appSettings.value?.enableGarage ?? false }
+].filter(category => category.enabled))
+
+const getDifference = (current: number, previous: number) => current - previous
 
 const getTrendIcon = (difference: number) => {
   if (difference > 0) return 'i-heroicons-arrow-trending-up'
@@ -58,35 +54,18 @@ onMounted(async () => {
       <UIcon name="i-heroicons-arrow-path" class="animate-spin text-2xl" />
     </div>
 
-    <div v-else class="grid grid-cols-2 gap-4">
-      <div class="space-y-2">
-        <h3 class="text-lg font-medium">Ventes</h3>
+    <div v-else class="grid gap-4" :class="categories.length >= 3 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-2'">
+      <div v-for="category in categories" :key="category.key" class="space-y-2">
+        <h3 class="text-lg font-medium">{{ category.label }}</h3>
         <div class="flex items-center gap-2">
-          <span class="text-2xl font-bold">{{ stats.currentMonth.ventes }}</span>
+          <span class="text-2xl font-bold">{{ stats.currentMonth[category.key] }}</span>
           <div class="flex items-center gap-1">
             <UIcon
-              :name="getTrendIcon(getDifference(stats.currentMonth.ventes, stats.previousMonth.ventes))"
-              :class="getTrendColor(getDifference(stats.currentMonth.ventes, stats.previousMonth.ventes))"
+              :name="getTrendIcon(getDifference(stats.currentMonth[category.key], stats.previousMonth[category.key]))"
+              :class="getTrendColor(getDifference(stats.currentMonth[category.key], stats.previousMonth[category.key]))"
             />
-            <span :class="getTrendColor(getDifference(stats.currentMonth.ventes, stats.previousMonth.ventes))">
-              {{ Math.abs(getDifference(stats.currentMonth.ventes, stats.previousMonth.ventes)) }}
-            </span>
-          </div>
-        </div>
-        <p class="text-sm text-gray-500">vs mois précédent</p>
-      </div>
-
-      <div class="space-y-2">
-        <h3 class="text-lg font-medium">Transports</h3>
-        <div class="flex items-center gap-2">
-          <span class="text-2xl font-bold">{{ stats.currentMonth.transport }}</span>
-          <div class="flex items-center gap-1">
-            <UIcon
-              :name="getTrendIcon(getDifference(stats.currentMonth.transport, stats.previousMonth.transport))"
-              :class="getTrendColor(getDifference(stats.currentMonth.transport, stats.previousMonth.transport))"
-            />
-            <span :class="getTrendColor(getDifference(stats.currentMonth.transport, stats.previousMonth.transport))">
-              {{ Math.abs(getDifference(stats.currentMonth.transport, stats.previousMonth.transport)) }}
+            <span :class="getTrendColor(getDifference(stats.currentMonth[category.key], stats.previousMonth[category.key]))">
+              {{ Math.abs(getDifference(stats.currentMonth[category.key], stats.previousMonth[category.key])) }}
             </span>
           </div>
         </div>
@@ -94,4 +73,4 @@ onMounted(async () => {
       </div>
     </div>
   </UCard>
-</template> 
+</template>

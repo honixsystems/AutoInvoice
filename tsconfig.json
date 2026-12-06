@@ -3,7 +3,9 @@
 	"compilerOptions": {
 		"target": "ESNext",
 		"module": "ESNext",
-		"strict": true
+		"strict": true,
+		// Les tests (tests/) importent les modules avec leur extension .ts, comme l'exige Node
+		"allowImportingTsExtensions": true
 	},
 	"include": [
 		".nuxt/nuxt.d.ts",

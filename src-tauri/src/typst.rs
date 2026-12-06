@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use serde_json::Value;
 use std::fs;
 use std::fs::read;
@@ -8,86 +9,86 @@ use typst_as_lib::cached_file_resolver::IntoCachedFileResolver;
 use typst_as_lib::file_resolver::FileSystemResolver;
 use typst_as_lib::TypstEngine;
 
+use crate::facturx;
+
+/// Options de génération envoyées par l'app.
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfOptions {
+    /// Produire un PDF/A-3b (archivage, obligatoire pour Factur-X)
+    #[serde(default)]
+    pub pdf_a: bool,
+    /// Ajouter les métadonnées Factur-X (le XML est joint par le modèle, cf. config.attachment)
+    #[serde(default)]
+    pub facturx: Option<FacturxOptions>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FacturxOptions {
+    pub file_name: String,
+    pub conformance: String,
+}
+
+/// Génère le PDF d'une facture (aperçu dans l'app).
 #[tauri::command]
 pub fn generate_pdf(
     app: tauri::AppHandle,
     template_name: &str,
     data: Value,
+    options: Option<PdfOptions>,
 ) -> Result<Vec<u8>, String> {
-    let template_content = load_template(&app, template_name)?;
-    let resource_dir = app.path().resource_dir().unwrap();
+    render_pdf(&app, template_name, data, &options.unwrap_or_default())
+}
+
+/// Compile un modèle Typst avec les données de la facture et renvoie le PDF.
+pub fn render_pdf(
+    app: &tauri::AppHandle,
+    template_name: &str,
+    data: Value,
+    options: &PdfOptions,
+) -> Result<Vec<u8>, String> {
+    let template_content = load_template(app, template_name)?;
+    let resource_dir = app.path().resource_dir().map_err(|e| e.to_string())?;
+    let typst_dir = resource_dir.join("resources/typst");
     let template_id = format!(
         "{}/resources/typst/templates/{}.typ",
         resource_dir.display(),
         template_name
     );
-    let font_regular: Vec<u8> = read(
-        app.path()
-            .resource_dir()
-            .unwrap()
-            .join("resources/typst/fonts/Geist-Regular.ttf"),
-    )
-    .unwrap();
-    let font_semibold: Vec<u8> = read(
-        app.path()
-            .resource_dir()
-            .unwrap()
-            .join("resources/typst/fonts/Geist-SemiBold.ttf"),
-    )
-    .unwrap();
-    // Compiler avec le template et les données
+    let fonts = ["Geist-Regular.ttf", "Geist-SemiBold.ttf"]
+        .iter()
+        .map(|name| read(typst_dir.join("fonts").join(name)).map_err(|e| format!("Police {name} : {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
     let dict = convert_json_to_dict(data)?;
 
-    // Créer un nouveau moteur avec le résolveur de template
-    let builder = TypstEngine::builder();
-    let builder = builder.fonts([font_regular, font_semibold]);
-    let builder = builder.add_file_resolver(
-        FileSystemResolver::new(
-            app.path()
-                .resource_dir()
-                .unwrap()
-                .join("resources/typst/templates"),
+    let mut builder = TypstEngine::builder()
+        .fonts(fonts)
+        .add_file_resolver(
+            FileSystemResolver::new(typst_dir.join("templates"))
+                .local_package_root(typst_dir.join("packages"))
+                .into_cached(),
         )
-        .local_package_root(
-            app.path()
-                .resource_dir()
-                .unwrap()
-                .join("resources/typst/packages"),
-        )
-        .into_cached(),
-    );
-    let builder = builder
         .with_static_source_file_resolver([(template_id.as_str(), template_content.as_str())]);
-    let mut builder = builder;
     builder.comemo_evict_max_age(Some(60_000));
-    let template_engine = builder.build();
+    let engine = builder.build();
 
-    let result = template_engine.compile_with_input(template_id.as_str(), dict);
+    let doc = engine
+        .compile_with_input(template_id.as_str(), dict)
+        .output
+        .map_err(|errors| format!("Erreur de compilation Typst :\n{:?}", errors))?;
 
-    // Gérer les erreurs de compilation
-    let doc = match result.output {
-        Ok(doc) => {
-            println!("Compilation Typst réussie");
-            doc
-        }
-        Err(errors) => {
-            let error_msg = format!("{:?}", errors);
-            println!("Erreur de compilation Typst: {}", error_msg);
-            return Err(format!("Erreur de compilation Typst:\n{}", error_msg));
-        }
-    };
+    let mut pdf_options = typst_pdf::PdfOptions::default();
+    if options.pdf_a || options.facturx.is_some() {
+        pdf_options.standards = typst_pdf::PdfStandards::new(&[typst_pdf::PdfStandard::A_3b])
+            .map_err(|e| e.to_string())?;
+    }
+    let pdf = typst_pdf::pdf(&doc, &pdf_options).map_err(|e| format!("Erreur PDF : {:?}", e))?;
 
-    // Create pdf
-    println!("Début de la création du PDF");
-    let options = Default::default();
-    let pdf = typst_pdf::pdf(&doc, &options).map_err(|e| {
-        println!("Erreur lors de la création du PDF: {:?}", e);
-        format!("{:?}", e)
-    })?;
-    println!("PDF créé avec succès, taille: {} octets", pdf.len());
-
-    // Retourner directement le Vec<u8> sans conversion supplémentaire
-    Ok(pdf)
+    match &options.facturx {
+        Some(fx) => facturx::add_facturx_metadata(&pdf, &fx.file_name, &fx.conformance),
+        None => Ok(pdf),
+    }
 }
 
 fn convert_json_to_dict(value: Value) -> Result<Dict, String> {
@@ -118,10 +119,12 @@ fn convert_json_to_value(value: Value) -> Result<typst::foundations::Value, Stri
         }
         Value::String(s) => Ok(s.into_value()),
         Value::Array(arr) => {
-            // Vérifier si c'est un tableau d'octets (Uint8Array)
-            if arr
-                .iter()
-                .all(|v| v.is_number() && v.as_i64().map_or(false, |n| n >= 0 && n <= 255))
+            // Vérifier si c'est un tableau d'octets (Uint8Array). Un tableau vide reste un
+            // tableau (liste vide), sauf s'il s'agit d'un logo absent : les modèles gèrent les deux.
+            if !arr.is_empty()
+                && arr
+                    .iter()
+                    .all(|v| v.is_number() && v.as_i64().map_or(false, |n| n >= 0 && n <= 255))
             {
                 // Convertir en bytes
                 let bytes: Vec<u8> = arr

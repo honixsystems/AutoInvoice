@@ -24,7 +24,14 @@ const updateInfo = ref<UpdateResult | null>(null)
 const downloadProgress = ref(0)
 const totalSize = ref(0)
 
+const { autoBackupIfDue } = useBackup()
+
 onMounted(async () => {
+	// Sauvegarde automatique (au plus une par jour), après le démarrage pour ne pas le ralentir
+	setTimeout(() => {
+		autoBackupIfDue().catch(error => console.error('Sauvegarde automatique impossible :', error))
+	}, 5000)
+
 	try {
 		const update = await check()
 		if (update) {

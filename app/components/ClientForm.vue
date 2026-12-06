@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import * as z from 'zod'
-import type { Client } from '~/types/client'
+import { INVOICE_LANGUAGES, type Client } from '~/types/client'
 import type { FormSubmitEvent } from '@nuxt/ui'
 
 const props = withDefaults(defineProps<{
@@ -23,7 +23,9 @@ const clientSchema: z.ZodType<Partial<Client>> = z.object({
   phone: z.string().optional(),
   email: z.string().optional(),
   address: z.string().optional(),
-  vat: z.string().optional()
+  vat: z.string().optional(),
+  language: z.enum(['fr', 'en', 'de']).optional(),
+  country: z.string().regex(/^[A-Za-z]{2}$/, 'Code pays à 2 lettres (BE, FR, LU…)').optional().or(z.literal(''))
 })
 
 const isLoading = ref(false)
@@ -39,7 +41,9 @@ let state = reactive<Omit<Client, 'id' | 'date_creation' | 'date_modification'>>
   phone: '',
   email: '',
   address: '',
-  vat: ''
+  vat: '',
+  language: 'fr',
+  country: ''
 })
 
 type Schema = z.output<typeof clientSchema>
@@ -140,7 +144,9 @@ watch(() => props.modelValue, async (newVal) => {
       phone: '',
       email: '',
       address: '',
-      vat: ''
+      vat: '',
+      language: 'fr',
+      country: ''
     })
   }
 })
@@ -170,6 +176,14 @@ watch(() => props.modelValue, async (newVal) => {
         <UFormField label="Numéro de TVA" name="vat">
           <UInput v-model="state.vat" placeholder="Numéro de TVA" class="w-full" />
         </UFormField>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <UFormField label="Langue des factures" name="language">
+            <USelect v-model="state.language" :items="INVOICE_LANGUAGES" class="w-full" />
+          </UFormField>
+          <UFormField label="Pays" name="country" help="Code à 2 lettres, utilisé pour les factures électroniques. Vide : déduit du n° de TVA.">
+            <UInput v-model="state.country" placeholder="BE" maxlength="2" class="w-full uppercase" @update:model-value="(v: string) => state.country = v.toUpperCase()" />
+          </UFormField>
+        </div>
         <div class="flex justify-end" v-if="submitButton">
           <UButton :disabled="isLoading" type="submit">
             {{ modelValue ? 'Modifier' : 'Ajouter' }}
